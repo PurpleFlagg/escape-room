@@ -984,7 +984,7 @@ const RM = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduc
 
 const DURATION = 1800, WRONG_COST = 30, HINT_COST = 60, EDITION = 'Tier 2-3';
 const state = { mode:'solo', team:'', classCode:'', runId:'', idx:0, solved:[], elapsed:0, penalty:0, hintsUsed:0, wrong:0,
-  wrongByLock:[], hintsShown:[], paused:true, clockOff:false, timer:null, wallStart:0, phase:'intro', ui:{} };
+  wrongByLock:[], timeByLock:[], hintsShown:[], paused:true, clockOff:false, timer:null, wallStart:0, phase:'intro', ui:{} };
 
 /* ---------- Sound ---------- */
 const Sound = (() => {
@@ -1045,6 +1045,7 @@ function startTimer(){
   state.timer = setInterval(() => {
     if (state.paused) return;
     state.elapsed++;
+    if (state.phase === 'puzzle') state.timeByLock[state.idx] = (state.timeByLock[state.idx] || 0) + 1;
     if (!state.clockOff && remaining() <= 60 && remaining() > 0 && remaining() % 10 === 0) Sound.tick();
     refreshClock();
     if (!state.clockOff && remaining() <= 0) timeUp();
@@ -1058,7 +1059,8 @@ function stopTimer(){ if (state.timer) clearInterval(state.timer); state.timer =
    While an ID is blank that detail is simply not sent, and the leaderboard works as before. */
 const FORM_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSfsD0OwQOZm1S78SbJ_mHF65yVKqCoSa3POsM7nX5D4DeyslQ/formResponse';
 const FIELDS = { team:'entry.851684269', time:'entry.1018581300', hints:'entry.1208372167',
-  event:'entry.1950482752', run:'entry.1649880203', code:'entry.456368268', locks:'entry.752104819' };
+  event:'entry.1950482752', run:'entry.1649880203', code:'entry.456368268', locks:'entry.752104819',
+  lockTimes:'entry.133682953' /* "Time per lock" question, added Dec 11 */ };
 const cleanCode = v => String(v || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 20);
 const URL_CODE = (() => { try { const q = new URLSearchParams(location.search); return cleanCode(q.get('class') || q.get('code')); } catch (e) { return ''; } })();
 function newRunId(){ const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let id = ''; for (let i = 0; i < 8; i++) id += c[Math.floor(Math.random() * c.length)]; return id; }
@@ -1078,7 +1080,8 @@ function submitResult(sec){
   const time = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
   postForm({ team:`[${EDITION}] ${state.team || 'Unnamed player'}`, time, hints:String(state.hintsUsed),
     event:`Finish: ${EDITION}`, run:state.runId, code:state.classCode || 'none',
-    locks:LOCKS.map((l, i) => state.wrongByLock[i] || 0).join(',') });
+    locks:LOCKS.map((l, i) => state.wrongByLock[i] || 0).join(','),
+    lockTimes:LOCKS.map((l, i) => state.timeByLock[i] || 0).join(',') });
 }
 
 /* ---------- Shared chrome ---------- */
@@ -1198,7 +1201,7 @@ function renderIntro(){
     const nm = $('#nm').value.trim();
     if (!nm) { $('#sfb').textContent = state.mode === 'team' ? 'Add a team name first.' : 'Add your name first.'; $('#nm').focus(); return; }
     Object.assign(state, { team:nm, classCode:cleanCode($('#cc').value), runId:newRunId(), idx:0, solved:[], elapsed:0, penalty:0, hintsUsed:0, wrong:0,
-      wrongByLock:[], hintsShown:[], paused:true, clockOff:false, wallStart:Date.now(), ui:{} });
+      wrongByLock:[], timeByLock:[], hintsShown:[], paused:true, clockOff:false, wallStart:Date.now(), ui:{} });
     Sound.init(); Sound.resume(); logStart(); startTimer(); renderStory();
   };
 }
